@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Rubik 3D 1v1 AI Arena</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, #e9eff7 0%, #dbe5f1 100%);
+      color: #1e293b;
+    }
+    #app {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      position: relative;
+    }
+    #stage-wrap {
+      flex: 1;
+      position: relative;
+      height: 100%;
+      min-width: 0;
+    }
+    #main-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #top-hud {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+    }
+    .pill {
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+    .btn-top {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+    }
+    .btn-top:active { transform: scale(0.95); }
+    .btn-top.secondary {
+      background: rgba(255, 255, 255, 0.94);
+      color: #1e293b;
+      border: 1px solid rgba(15, 23, 42, 0.14);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+    }
+    #inspection-banner {
+      position: absolute;
+      top: 58px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #f59e0b;
+      color: #fff;
+      font-weight: 800;
+      font-size: 15px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);
+      display: none;
+      z-index: 15;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    #inspection-banner.warn { background: #ea580c; }
+    #inspection-banner.danger {
+      background: #dc2626;
+      animation: pulse 0.5s infinite alternate;
+    }
+    @keyframes pulse {
+      from { transform: translateX(-50%) scale(1); }
+      to { transform: translateX(-50%) scale(1.06); }
+    }
+    #scramble-box {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      max-width: calc(100% - 175px);
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: #334155;
+      font-weight: 600;
+      z-index: 10;
+    }
+    #bot-card {
+      position: absolute;
+      bottom: 12px;
+      right: 12px;
+      width: 148px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.1);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+    }
+    #bot-header {
+      padding: 5px 8px;
+      background: #f1f5f9;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    #bot-canvas {
+      width: 148px;
+      height: 112px;
+      display: block;
+      background: #f8fafc;
+    }
+    #bot-stats {
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #334155;
+      display: flex;
+      justify-content: space-between;
+      background: #fff;
+      border-top: 1px solid #e2e8f0;
+    }
+    #control-panel {
+      width: 248px;
+      height: 100%;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(10px);
+      border-left: 1px solid rgba(15, 23, 42, 0.12);
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+      z-index: 20;
+    }
+    .panel-title {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #64748b;
+      text-align: center;
+    }
+    .rot-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+    .move-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 5px;
+      flex: 1;
+    }
+    .ctrl-btn {
+      position: relative;
+      border: 1px solid rgba(15, 23, 42, 0.14);
+      background: #f8fafc;
+      color: #0f172a;
+      border-radius: 10px;
+      padding: 10px 6px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      touch-action: manipulation;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.1);
+      transition: transform 0.04s ease, background 0.04s ease;
+    }
+    .ctrl-btn:active {
+      transform: translateY(2px);
+      background: #e2e8f0;
+      box-shadow: none;
+    }
+    .ctrl-btn .key-badge {
+      position: absolute;
+      top: 3px;
+      right: 5px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #64748b;
+      background: #e2e8f0;
+      border-radius: 4px;
+      padding: 0 4px;
+      line-height: 1.3;
+    }
+    .btn-U { border-left: 4px solid #cbd5e1; }
+    .btn-D { border-left: 4px solid #facc15; }
+    .btn-R { border-left: 4px solid #ef4444; }
+    .btn-L { border-left: 4px solid #f97316; }
+    .btn-F { border-left: 4px solid #22c55e; }
+    .btn-B { border-left: 4px solid #3b82f6; }
+    #result-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+    #result-box {
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 24px 28px;
+      text-align: center;
+      min-width: 240px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.2);
+    }
+    #result-title {
+      font-size: 26px;
+      font-weight: 900;
+      margin-bottom: 18px;
+      color: #0f172a;
+    }
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+    #fatal-error {
+      position: fixed;
+      inset: 0;
+      background: #0f172a;
+      color: #f8fafc;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      font-size: 15px;
+      line-height: 1.5;
+      z-index: 200;
+    }
+    @media (max-width: 720px) {
+      #control-panel { width: 176px; padding: 8px 6px; }
+      .ctrl-btn { padding: 9px 4px; font-size: 13px; }
+      #bot-card { width: 120px; }
+      #bot-canvas { width: 120px; height: 90px; }
+      #scramble-box { max-width: calc(100% - 142px); font-size: 10px; }
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div id="stage-wrap">
+    <div id="top-hud">
+      <div class="hud-group">
+        <button class="btn-top" id="btn-match">Tìm trận 1v1</button>
+        <button class="btn-top secondary" id="btn-scramble">Scramble</button>
+        <button class="btn-top secondary" id="btn-style">Kiểu: Đen bo tròn</button>
+        <button class="btn-top secondary" id="btn-sound" title="Bật/Tắt âm thanh">🔊</button>
+      </div>
+      <div class="hud-group">
+        <div class="pill" id="timer-display">0.00s</div>
+        <div class="pill" id="moves-display">0 bước</div>
+        <div class="pill" id="pb-display">PB: --</div>
+      </div>
+    </div>
+
+    <div id="inspection-banner">NHÌN ĐỀ: 15s</div>
+    <canvas id="main-canvas"></canvas>
+
+    <div id="scramble-box">Bấm "Tìm trận 1v1" hoặc "Scramble" để bắt đầu</div>
+
+    <div id="bot-card">
+      <div id="bot-header">
+        <span id="bot-name">Bot AI</span>
+        <span id="bot-status">Chờ</span>
+      </div>
+      <canvas id="bot-canvas"></canvas>
+      <div id="bot-stats">
+        <span id="bot-time">0.00s</span>
+        <span id="bot-moves">0 mv</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="control-panel">
+    <div class="panel-title">Xoay cả khối</div>
+    <div class="rot-grid">
+      <div></div>
+      <button class="ctrl-btn" data-rot="x'">↑<span class="key-badge">↑</span></button>
+      <div></div>
+      <button class="ctrl-btn" data-rot="y">←<span class="key-badge">←</span></button>
+      <button class="ctrl-btn" data-rot="x">↓<span class="key-badge">↓</span></button>
+      <button class="ctrl-btn" data-rot="y'">→<span class="key-badge">→</span></button>
+    </div>
+
+    <div class="panel-title" style="margin-top:4px;">Xoay mặt (csTimer)</div>
+    <div class="move-grid">
+      <button class="ctrl-btn btn-U" data-move="U">U<span class="key-badge">J</span></button>
+      <button class="ctrl-btn btn-U" data-move="U'">U'<span class="key-badge">F</span></button>
+      <button class="ctrl-btn btn-R" data-move="R">R<span class="key-badge">I</span></button>
+      <button class="ctrl-btn btn-R" data-move="R'">R'<span class="key-badge">K</span></button>
+      <button class="ctrl-btn btn-L" data-move="L">L<span class="key-badge">D</span></button>
+      <button class="ctrl-btn btn-L" data-move="L'">L'<span class="key-badge">E</span></button>
+      <button class="ctrl-btn btn-F" data-move="F">F<span class="key-badge">H</span></button>
+      <button class="ctrl-btn btn-F" data-move="F'">F'<span class="key-badge">G</span></button>
+      <button class="ctrl-btn btn-D" data-move="D">D<span class="key-badge">S</span></button>
+      <button class="ctrl-btn btn-D" data-move="D'">D'<span class="key-badge">L</span></button>
+      <button class="ctrl-btn btn-B" data-move="B">B<span class="key-badge">W</span></button>
+      <button class="ctrl-btn btn-B" data-move="B'">B'<span class="key-badge">O</span></button>
+    </div>
+  </div>
+</div>
+
+<div id="result-modal">
+  <div id="result-box">
+    <div id="result-title">Bạn thắng</div>
+    <div class="modal-actions">
+      <button class="btn-top secondary" id="btn-close-modal">Đóng</button>
+      <button class="btn-top" id="btn-play-again">Chơi lại</button>
+    </div>
+  </div>
+</div>
+
+<div id="fatal-error"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="window.__threeFailed = true;"></script>
+<script>
+(() => {
+  const fatalEl = document.getElementById('fatal-error');
+  if (!window.THREE || window.__threeFailed) {
+    fatalEl.style.display = 'flex';
+    fatalEl.textContent = 'Không tải được thư viện Three.js. Hãy kiểm tra kết nối mạng và tải lại trang.';
+    return;
+  }
+
+  // ===== 1. ÂM THANH NAM CHÂM WEB AUDIO API =====
+  let audioCtx = null;
+  let noiseBuffer = null;
+  let soundEnabled = true;
+
+  function ensureAudioContext() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+      const sr = audioCtx.sampleRate;
+      noiseBuffer = audioCtx.createBuffer(1, Math.floor(sr * 0.06), sr);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playCubeTurnSound(source = 'player') {
+    if (!soundEnabled) return;
+    const ctx = ensureAudioContext();
+    if (!ctx || !noiseBuffer) return;
+
+    const now = ctx.currentTime;
+    const vol = source === 'bot' ? 0.12 : source === 'rotate' ? 0.22 : 0.4;
+    const pitchJitter = 0.92 + Math.random() * 0.16;
+
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime((source === 'rotate' ? 1100 : 2100) * pitchJitter, now);
+    filter.Q.setValueAtTime(2.2, now);
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(vol * 0.55, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.042);
+    src.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + 0.045);
+
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    const fStart = (source === 'rotate' ? 520 : 880) * pitchJitter;
+    osc.frequency.setValueAtTime(fStart, now);
+    osc.frequency.exponentialRampToValueAtTime(240 * pitchJitter, now + 0.035);
+    const oGain = ctx.createGain();
+    oGain.gain.setValueAtTime(vol, now);
+    oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.038);
+    osc.connect(oGain);
+    oGain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.04);
+  }
+
+  // ===== 2. CẤU HÌNH 20 BOT AI (450ms – 1400ms / bước) =====
+  const BOTS = [
+    { name: 'ZeroMax AI', delay: 450 },
+    { name: 'FlashCube', delay: 490 },
+    { name: 'Vortex 3x3', delay: 540 },
+    { name: 'KienSpeed', delay: 590 },
+    { name: 'MinhTurbo', delay: 640 },
+    { name: 'LinhCFOP', delay: 690 },
+    { name: 'DucCubing', delay: 740 },
+    { name: 'AnhQuan', delay: 790 },
+    { name: 'TuanPro', delay: 840 },
+    { name: 'HungRubik', delay: 890 },
+    { name: 'NamLayer', delay: 940 },
+    { name: 'BaoCross', delay: 990 },
+    { name: 'KhanhF2L', delay: 1040 },
+    { name: 'LongOLL', delay: 1090 },
+    { name: 'PhongPLL', delay: 1140 },
+    { name: 'TrangCube', delay: 1190 },
+    { name: 'VyBeginner', delay: 1240 },
+    { name: 'SonSlow', delay: 1290 },
+    { name: 'HuyChill', delay: 1340 },
+    { name: 'Minh Rùa', delay: 1400 }
+  ];
+
+  // ===== 3. MÀU SẮC & TẠO 2 KIỂU KHỐI =====
+  const COLORS = {
+    U: '#e8ecf1',
+    D: '#f4c518',
+    R: '#e11d48',
+    L: '#f97316',
+    F: '#16a34a',
+    B: '#2563eb'
+  };
+  let currentStyle = 'rounded';
+
+  function drawRoundedRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function makeStickerTexture(hex, isCenter, style) {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = style === 'rounded' ? '#14171c' : '#111827';
+    ctx.fillRect(0, 0, 128, 128);
+
+    const pad = style === 'rounded' ? 8 : 10;
+    const r = style === 'rounded' ? 24 : 8;
+    ctx.fillStyle = hex;
+    drawRoundedRect(ctx, pad, pad, 128 - pad * 2, 128 - pad * 2, r);
+    ctx.fill();
+
+    if (style === 'rounded' && isCenter) {
+      ctx.beginPath();
+      ctx.arc(64, 64, 38, 0, Math.PI * 2);
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 6;
+      ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  const FACE_NORMALS = [
+    { key: 'R', dir: [1, 0, 0] },
+    { key: 'L', dir: [-1, 0, 0] },
+    { key: 'U', dir: [0, 1, 0] },
+    { key: 'D', dir: [0, -1, 0] },
+    { key: 'F', dir: [0, 0, 1] },
+    { key: 'B', dir: [0, 0, -1] }
+  ];
+
+  function createCubeRig(scaleVal) {
+    const root = new THREE.Group();
+    root.scale.setScalar(scaleVal);
+    const pivot = new THREE.Group();
+    root.add(pivot);
+    const cubies = [];
+    const geo = new THREE.BoxGeometry(0.995, 0.995, 0.995);
+
+    for (let x = -1; x <= 1; x++) {
+      for (let y = -1; y <= 1; y++) {
+        for (let z = -1; z <= 1; z++) {
+          const isCenter = (Math.abs(x) + Math.abs(y) + Math.abs(z)) === 1;
+          const mats = FACE_NORMALS.map(({ key, dir }) => {
+            const match = (dir[0] !== 0 && dir[0] === x) ||
+                          (dir[1] !== 0 && dir[1] === y) ||
+                          (dir[2] !== 0 && dir[2] === z);
+            if (!match) return new THREE.MeshStandardMaterial({ color: 0x15181e, roughness: 0.5 });
+            return new THREE.MeshStandardMaterial({
+              map: makeStickerTexture(COLORS[key], isCenter, currentStyle),
+              roughness: 0.25,
+              metalness: 0.05
+            });
+          });
+          const mesh = new THREE.Mesh(geo, mats);
+          mesh.position.set(x, y, z);
+          mesh.userData = { homePos: new THREE.Vector3(x, y, z), curPos: new THREE.Vector3(x, y, z), isCenter };
+          root.add(mesh);
+          cubies.push(mesh);
+        }
+      }
+    }
+    return { root, pivot, cubies, queue: [], active: null, animating: false };
+  }
+
+  function applyStyleToRig(rig) {
+    rig.cubies.forEach(mesh => {
+      const hp = mesh.userData.homePos;
+      const isCenter = mesh.userData.isCenter;
+      FACE_NORMALS.forEach(({ key, dir }, idx) => {
+        const match = (dir[0] !== 0 && dir[0] === hp.x) ||
+                      (dir[1] !== 0 && dir[1] === hp.y) ||
+                      (dir[2] !== 0 && dir[2] === hp.z);
+        if (match) {
+          if (mesh.material[idx].map) mesh.material[idx].map.dispose();
+          mesh.material[idx].map = makeStickerTexture(COLORS[key], isCenter, currentStyle);
+          mesh.material[idx].needsUpdate = true;
+        }
+      });
+    });
+  }
+
+  function resetRig(rig) {
+    rig.queue = [];
+    rig.active = null;
+    rig.animating = false;
+    rig.pivot.rotation.set(0, 0, 0);
+    rig.cubies.forEach(mesh => {
+      rig.root.attach(mesh);
+      mesh.position.copy(mesh.userData.homePos);
+      mesh.quaternion.identity();
+      mesh.userData.curPos.copy(mesh.userData.homePos);
+    });
+  }
+
+  // ===== 4. KHỞI TẠO TWO RENDERERS =====
+  const mainCanvas = document.getElementById('main-canvas');
+  const mainRenderer = new THREE.WebGLRenderer({ canvas: mainCanvas, antialias: true, alpha: true });
+  mainRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const mainScene = new THREE.Scene();
+  const mainCamera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+  mainCamera.position.set(0.8, 8.2, 8.6);
+  mainCamera.lookAt(0, 0, 0);
+  mainScene.add(new THREE.AmbientLight(0xffffff, 0.95));
+  const dirLight = new THREE.DirectionalLight(0xffffff, 0.7);
+  dirLight.position.set(6, 12, 8);
+  mainScene.add(dirLight);
+  const playerRig = createCubeRig(0.82);
+  mainScene.add(playerRig.root);
+
+  const botCanvas = document.getElementById('bot-canvas');
+  const botRenderer = new THREE.WebGLRenderer({ canvas: botCanvas, antialias: true, alpha: true });
+  botRenderer.setSize(148, 112, false);
+  const botScene = new THREE.Scene();
+  const botCamera = new THREE.PerspectiveCamera(38, 148 / 112, 0.1, 100);
+  botCamera.position.set(2.8, 5.2, 6.2);
+  botCamera.lookAt(0, 0, 0);
+  botScene.add(new THREE.AmbientLight(0xffffff, 0.95));
+  const bDir = new THREE.DirectionalLight(0xffffff, 0.65);
+  bDir.position.set(5, 10, 6);
+  botScene.add(bDir);
+  const botRig = createCubeRig(0.95);
+  botScene.add(botRig.root);
+
+  function resizeMain() {
+    const wrap = document.getElementById('stage-wrap');
+    const w = Math.max(1, wrap.clientWidth);
+    const h = Math.max(1, wrap.clientHeight);
+    mainRenderer.setSize(w, h, false);
+    mainCamera.aspect = w / h;
+    mainCamera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resizeMain);
+  resizeMain();
+
+  // ===== 5. ĐỊNH NGHĨA PHÉP XOAY =====
+  const MOVES = {
+    'U': { axis: 'y', layer: 1, angle: -Math.PI / 2 },
+    "U'": { axis: 'y', layer: 1, angle: Math.PI / 2 },
+    'D': { axis: 'y', layer: -1, angle: Math.PI / 2 },
+    "D'": { axis: 'y', layer: -1, angle: -Math.PI / 2 },
+    'R': { axis: 'x', layer: 1, angle: -Math.PI / 2 },
+    "R'": { axis: 'x', layer: 1, angle: Math.PI / 2 },
+    'L': { axis: 'x', lay
